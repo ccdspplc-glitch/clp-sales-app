@@ -44,7 +44,7 @@ export default function Users({ me }) {
   }
 
   // Creates or updates people. New people get a random PIN; existing ones keep theirs.
-  async function apply(list) {
+  async function apply(list, skipped = []) {
     setErr(''); const out = []
     for (let i = 0; i < list.length; i++) {
       const p = list[i]
@@ -56,7 +56,7 @@ export default function Users({ me }) {
       const { error } = await supabase.rpc('admin_upsert_user', { p_phone: phone, p_name: p.name, p_role: p.role, p_scopes: p.scopes, p_pin: pin, p_designation: p.designation || null })
       out.push({ ...p, phone, pin: error ? '' : pin, status: error ? `Error: ${error.message}` : isNew ? 'Created' : 'Updated', warn: warn.length ? `Not in data: ${warn.join(', ')}` : '' })
     }
-    setBusy(''); setResults(out); load()
+    setBusy(''); setResults([...skipped, ...out]); load()
   }
 
   async function uploadRoster(file) {
@@ -72,12 +72,8 @@ export default function Users({ me }) {
       }
       if (!list.length) throw new Error('No people found. Columns needed: Name, Phone, Role, and Zone / Region / Sales District / Sales Group.')
       const bad = list.filter((p) => p.problem)
-      if (bad.length) {
-        setBusy('')
-        setResults(bad.map((p) => ({ ...p, status: `Not saved: ${p.problem}` })))
-        return setErr(`${bad.length} rows have problems (listed below). Fix them in the file and upload again; nothing was saved.`)
-      }
-      await apply(list)
+      await apply(list.filter((p) => !p.problem), bad.map((p) => ({ ...p, status: `Not saved: ${p.problem}` })))
+      if (bad.length) setErr(`${bad.length} row(s) were skipped (marked "Not saved" below). Fix them in the file and upload it again; people already saved keep their PIN.`)
     } catch (e) { setBusy(''); setErr(e.message) }
   }
 
