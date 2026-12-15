@@ -7,8 +7,8 @@ A web app that shows customer sales and CLP incentive for the year, locked by le
 | ADMIN | Head office              | Everything, plus the Admin page        |
 | ZONE  | Zone head                | Their zone, by region, district, group |
 | ZSM   | Regional head            | Their region, by district and group    |
-| FM    | Field manager            | Their sales district, by group         |
-| SDO   | Sales development officer| Their sales group                      |
+| FM    | FM, SSDO In Charge       | Their sales district, by group         |
+| SDO   | SDO, SSDO                | Their sales group                      |
 
 People sign in with their **mobile number and a 6-digit PIN**. The lock is enforced by
 the database itself (row level security), so nobody can see another area's customers,
@@ -77,10 +77,11 @@ the totals, then **Publish to all users**. The new upload replaces the old one.
 
 On **Admin → Users & PINs**, upload an Excel list with columns:
 
-`Name | Mobile | Role | Zone | Region | Sales District | Sales Group`
+`Name | Mobile | Role | Designation | Zone | Region | Sales District | Sales Group`
 
 Fill the area column that matches the role (SDO → Sales Group, FM → Sales District,
-ZSM → Region, ZONE → Zone). Several areas can be separated with commas. Area names must
+ZSM → Region, ZONE → Zone). Role is the access level; Designation (FM, SSDO In Charge, SSDO,
+SDO…) is only shown on screen. Several areas can be separated with commas. Area names must
 match the sales data exactly; the upload stops and lists any that do not.
 
 New people get a random PIN, shown once, with a **WhatsApp** button that opens a ready-made

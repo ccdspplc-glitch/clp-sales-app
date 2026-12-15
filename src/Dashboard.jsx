@@ -9,7 +9,7 @@ const LEVELS = [
   { key: 'district', label: 'Sales District' },
   { key: 'sales_group', label: 'Sales Group' },
 ]
-const ROLE_LABEL = { ADMIN: 'Admin', ZONE: 'Zone', ZSM: 'ZSM (Region)', FM: 'FM (District)', SDO: 'SDO (Sales Group)' }
+const ROLE_LABEL = { ADMIN: 'Admin', ZONE: 'Zone', ZSM: 'ZSM', FM: 'FM', SDO: 'SDO' }
 const CATS = [['A', 'cat_a', 'inc_a'], ['B', 'cat_b', 'inc_b'], ['C', 'cat_c', 'inc_c']]
 
 function totals(rows) {
@@ -128,7 +128,7 @@ export default function Dashboard({ me, signOut }) {
         </div>
         <div className="who">
           <div>{me.name}</div>
-          <div className="muted small">{ROLE_LABEL[me.role]}{me.scopes?.length ? `: ${me.scopes.join(', ')}` : ''}</div>
+          <div className="muted small">{me.designation || ROLE_LABEL[me.role]}{me.scopes?.length ? `: ${me.scopes.join(', ')}` : ''}</div>
           <div className="actions">
             {me.role === 'ADMIN' && <a href="#admin">Admin</a>}
             <button className="link" onClick={() => setPinOpen(true)}>Change PIN</button>

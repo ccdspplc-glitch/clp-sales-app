@@ -53,7 +53,7 @@ export default function Users({ me }) {
       const isNew = !byPhone.has(phone)
       const pin = isNew ? randomPin() : null
       const warn = unknownScopes(p.role, p.scopes)
-      const { error } = await supabase.rpc('admin_upsert_user', { p_phone: phone, p_name: p.name, p_role: p.role, p_scopes: p.scopes, p_pin: pin })
+      const { error } = await supabase.rpc('admin_upsert_user', { p_phone: phone, p_name: p.name, p_role: p.role, p_scopes: p.scopes, p_pin: pin, p_designation: p.designation || null })
       out.push({ ...p, phone, pin: error ? '' : pin, status: error ? `Error: ${error.message}` : isNew ? 'Created' : 'Updated', warn: warn.length ? `Not in data: ${warn.join(', ')}` : '' })
     }
     setBusy(''); setResults(out); load()
@@ -97,7 +97,7 @@ export default function Users({ me }) {
     const pin = randomPin()
     const { error } = await supabase.rpc('admin_reset_pin', { p_user: u.user_id, p_pin: pin })
     if (error) return setErr(error.message)
-    setResults([{ name: u.name, phone: u.phone, role: u.role, scopes: u.scopes, pin, status: 'PIN reset' }])
+    setResults([{ name: u.name, phone: u.phone, role: u.role, designation: u.designation, scopes: u.scopes, pin, status: 'PIN reset' }])
     load()
   }
 
@@ -115,7 +115,7 @@ export default function Users({ me }) {
     <>
       <section className="card">
         <h3>Add people from Excel</h3>
-        <p className="muted small">One row per person with columns <b>Name, Phone, Role</b> (SDO, FM, ZSM, ZONE or ADMIN) and the area column for that role:
+        <p className="muted small">One row per person with columns <b>Name, Mobile, Role</b> (SDO, FM, ZSM, ZONE or ADMIN), optionally <b>Designation</b> (e.g. SSDO In Charge), and the area column for that role:
           <b> Sales Group</b> for SDO, <b>Sales District</b> for FM, <b>Region</b> for ZSM, <b>Zone</b> for ZONE. Several areas can be separated with commas.
           People already in the list are updated and keep their PIN.</p>
         <input type="file" accept=".xlsx" onChange={(e) => e.target.files[0] && uploadRoster(e.target.files[0])} disabled={!!busy} />
@@ -140,7 +140,7 @@ export default function Users({ me }) {
             <h3>PINs to send</h3>
             <div>
               <button onClick={() => downloadSheet('CLP new PINs.xlsx', [
-                { header: 'Name', key: 'name', width: 26 }, { header: 'Mobile', key: 'mobile', width: 14 }, { header: 'Role', key: 'role', width: 8 },
+                { header: 'Name', key: 'name', width: 26 }, { header: 'Mobile', key: 'mobile', width: 14 }, { header: 'Role', key: 'role', width: 8 }, { header: 'Designation', key: 'designation', width: 16 },
                 { header: 'Area', key: 'area', width: 28 }, { header: 'PIN', key: 'pin', width: 8 }, { header: 'Status', key: 'status', width: 30 },
               ], results.map((r) => ({ ...r, mobile: displayPhone(r.phone), area: (r.scopes || []).join(', ') })))}>Download</button>
               <button className="link" onClick={() => setResults(null)}>Close</button>
@@ -149,11 +149,11 @@ export default function Users({ me }) {
           <p className="muted small">PINs are shown only now. Send each one on WhatsApp, or download the list. Each person sets their own PIN at first sign in.</p>
           <div className="scroll">
             <table>
-              <thead><tr><th>Name</th><th>Mobile</th><th>Role</th><th>Area</th><th>PIN</th><th>Status</th><th></th></tr></thead>
+              <thead><tr><th>Name</th><th>Mobile</th><th>Role</th><th>Designation</th><th>Area</th><th>PIN</th><th>Status</th><th></th></tr></thead>
               <tbody>
                 {results.map((r, i) => (
                   <tr key={i}>
-                    <td>{r.name}</td><td>{displayPhone(r.phone)}</td><td>{r.role}</td><td>{(r.scopes || []).join(', ')}</td>
+                    <td>{r.name}</td><td>{displayPhone(r.phone)}</td><td>{r.role}</td><td>{r.designation || ''}</td><td>{(r.scopes || []).join(', ')}</td>
                     <td className="mono">{r.pin || ''}</td>
                     <td className="small">{r.status}{r.warn && <div className="warn">{r.warn}</div>}</td>
                     <td>{r.pin && <a className="wa" href={waLink(r.phone, r.pin, r.name)} target="_blank" rel="noreferrer">WhatsApp</a>}</td>
@@ -172,13 +172,13 @@ export default function Users({ me }) {
         </div>
         <div className="scroll">
           <table>
-            <thead><tr><th>Name</th><th>Mobile</th><th>Role</th><th>Area</th><th>Status</th><th></th></tr></thead>
+            <thead><tr><th>Name</th><th>Mobile</th><th>Role</th><th>Designation</th><th>Area</th><th>Status</th><th></th></tr></thead>
             <tbody>
               {shown.map((u) => {
                 const warn = unknownScopes(u.role, u.scopes)
                 return (
                   <tr key={u.user_id} className={u.active ? '' : 'off'}>
-                    <td>{u.name}</td><td>{displayPhone(u.phone)}</td><td>{u.role}</td>
+                    <td>{u.name}</td><td>{displayPhone(u.phone)}</td><td>{u.role}</td><td>{u.designation || ''}</td>
                     <td>{u.scopes.join(', ')}{warn.length > 0 && <div className="warn small">Not in data: {warn.join(', ')}</div>}</td>
                     <td className="small">{!u.active ? 'Inactive' : u.must_change_pin ? 'Not signed in yet' : 'Active'}</td>
                     <td className="nowrap">
@@ -200,7 +200,8 @@ const norm = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')
 const ALIASES = {
   name: ['name', 'fullname', 'employeename'],
   phone: ['phone', 'mobile', 'mobileno', 'phoneno', 'phonenumber', 'mobilenumber', 'whatsapp', 'whatsappno', 'whatsappnumber'],
-  role: ['role', 'designation', 'level'],
+  role: ['role', 'approle', 'accesslevel'],
+  designation: ['designation'],
   zone: ['zone', 'saleszone'],
   region: ['region', 'salesregion'],
   district: ['district', 'salesdistrict'],
@@ -231,7 +232,8 @@ export function parseRoster(sheets) {
         else if (!isValidPhone(phoneRaw)) problem = `invalid mobile "${phoneRaw}"`
         else if (!ROLES.includes(role)) problem = `role must be one of ${ROLES.join(', ')}`
         else if (field && !scopes.length) problem = `missing ${SCOPE_LABEL[role]}`
-        out.push({ name, phone: normalizePhone(phoneRaw), role, scopes, problem })
+        const designation = 'designation' in idx ? String(row[idx.designation] ?? '').trim() : ''
+        out.push({ name, phone: normalizePhone(phoneRaw), role, designation, scopes, problem })
       }
       return out
     }

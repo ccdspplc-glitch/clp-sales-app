@@ -18,6 +18,7 @@ create table if not exists public.app_users (
   phone           text not null unique,
   name            text not null,
   role            text not null check (role in ('ADMIN','ZONE','ZSM','FM','SDO')),
+  designation     text,             -- as in the staff list, e.g. FM, SSDO In Charge, SSDO, SDO
   scopes          text[] not null default '{}',
   active          boolean not null default true,
   must_change_pin boolean not null default true,
@@ -193,7 +194,7 @@ end $$;
 
 -- Internal: create or update a login. Not callable by app users directly.
 create or replace function public._upsert_login(p_phone text, p_name text, p_role text,
-  p_scopes text[], p_pin text)
+  p_scopes text[], p_pin text, p_designation text default null)
 returns uuid
 language plpgsql security definer set search_path = public, extensions as $$
 declare v_phone text := public.normalize_phone(p_phone);
@@ -225,24 +226,25 @@ begin
     where id = v_id;
   end if;
 
-  insert into app_users (user_id, phone, name, role, scopes, active, must_change_pin)
-  values (v_id, v_phone, p_name, p_role, coalesce(p_scopes,'{}'), true, true)
+  insert into app_users (user_id, phone, name, role, designation, scopes, active, must_change_pin)
+  values (v_id, v_phone, p_name, p_role, nullif(trim(p_designation), ''), coalesce(p_scopes,'{}'), true, true)
   on conflict (user_id) do update
     set name = excluded.name, role = excluded.role, scopes = excluded.scopes, active = true,
+        designation = coalesce(excluded.designation, app_users.designation),
         must_change_pin = case when p_pin is not null then true else app_users.must_change_pin end,
         updated_at = now();
   return v_id;
 end $$;
-revoke all on function public._upsert_login(text,text,text,text[],text) from public, anon, authenticated;
+revoke all on function public._upsert_login(text,text,text,text[],text,text) from public, anon, authenticated;
 
 -- Admin: add or update a person. Pass p_pin = null to keep an existing PIN.
 create or replace function public.admin_upsert_user(p_phone text, p_name text, p_role text,
-  p_scopes text[], p_pin text)
+  p_scopes text[], p_pin text, p_designation text default null)
 returns uuid
 language plpgsql security definer set search_path = public as $$
 begin
   if not public.is_admin() then raise exception 'Only an admin can manage users'; end if;
-  return public._upsert_login(p_phone, p_name, p_role, p_scopes, p_pin);
+  return public._upsert_login(p_phone, p_name, p_role, p_scopes, p_pin, p_designation);
 end $$;
 
 create or replace function public.admin_reset_pin(p_user uuid, p_pin text)
@@ -286,12 +288,12 @@ end $$;
 revoke all on function public.bootstrap_admin(text,text,text) from public, anon, authenticated;
 
 revoke all on function public.admin_replace_customers(jsonb,text) from public, anon;
-revoke all on function public.admin_upsert_user(text,text,text,text[],text) from public, anon;
+revoke all on function public.admin_upsert_user(text,text,text,text[],text,text) from public, anon;
 revoke all on function public.admin_reset_pin(uuid,text) from public, anon;
 revoke all on function public.admin_set_active(uuid,boolean) from public, anon;
 revoke all on function public.mark_pin_changed() from public, anon;
 grant execute on function public.admin_replace_customers(jsonb,text) to authenticated;
-grant execute on function public.admin_upsert_user(text,text,text,text[],text) to authenticated;
+grant execute on function public.admin_upsert_user(text,text,text,text[],text,text) to authenticated;
 grant execute on function public.admin_reset_pin(uuid,text) to authenticated;
 grant execute on function public.admin_set_active(uuid,boolean) to authenticated;
 grant execute on function public.mark_pin_changed() to authenticated;
