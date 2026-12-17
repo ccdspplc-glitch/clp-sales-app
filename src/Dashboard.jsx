@@ -3,7 +3,7 @@ import { supabase, fetchAll } from './supabase.js'
 import { tk, short, pct, slabFor, nextSlab } from './lib/incentive.js'
 import ChangePin from './ChangePin.jsx'
 
-const LEVELS = [
+const ALL_LEVELS = [
   { key: 'zone', label: 'Zone' },
   { key: 'region', label: 'Region' },
   { key: 'district', label: 'Sales District' },
@@ -23,6 +23,9 @@ function totals(rows) {
 }
 
 export default function Dashboard({ me, signOut }) {
+  // Zone is only a useful first level for admins and zone heads; a ZSM with two regions
+  // in different zones should see their regions side by side.
+  const LEVELS = useMemo(() => (me.role === 'ADMIN' || me.role === 'ZONE' ? ALL_LEVELS : ALL_LEVELS.slice(1)), [me.role])
   const [rows, setRows] = useState(null)
   const [rules, setRules] = useState(null)
   const [settings, setSettings] = useState(null)
@@ -60,13 +63,13 @@ export default function Dashboard({ me, signOut }) {
       cur = cur.filter((r) => r[L.key] === v)
     }
     return p
-  }, [rows])
+  }, [rows, LEVELS])
   const fullPath = path.length >= autoPath.length ? path : autoPath
 
   const scoped = useMemo(() => {
     if (!rows) return []
     return rows.filter((r) => fullPath.every((v, i) => r[LEVELS[i].key] === v))
-  }, [rows, fullPath])
+  }, [rows, fullPath, LEVELS])
 
   const level = LEVELS[fullPath.length] // next level to break down by (undefined at group level)
   const breakdown = useMemo(() => {
